@@ -52,6 +52,7 @@
     <script type="text/javascript">
         $(function() {
             tinymce.init({
+                license_key: 'gpl',
                 selector: 'textarea',
                 height: 500,
                 promotion: false,

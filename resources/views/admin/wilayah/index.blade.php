@@ -83,7 +83,7 @@
     <script>
         $(document).ready(function() {
             var level = "{{ $level }}";
-            var refreshOrder = {{ $refreshOrder ? true : false }};
+            var refreshOrder = {{ $refreshOrder ? 1 : 0 }};
 
             var TableData = $('#tabeldata').DataTable({
                 responsive: true,

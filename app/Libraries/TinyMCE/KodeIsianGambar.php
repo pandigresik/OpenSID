@@ -101,17 +101,21 @@ class KodeIsianGambar
      */
     private function handleQrCode(): void
     {
-        // Jika tidak ada tag [qr_code] dalam result, langsung return
-        if (! str_contains($this->result, '[qr_code]')) {
+        $hasPlaceholder = str_contains($this->result, '[qr_code]');
+        $hasQrImage     = preg_match('/<img[^>]+alt="qrcode-surat"[^>]*>/i', (string) $this->result);
+
+        // Jika tidak ada tag [qr_code] maupun gambar qrcode-surat dalam result, langsung return
+        if (! $hasPlaceholder && ! $hasQrImage) {
             return;
         }
 
         // Default: jika qr_code tidak diset, anggap true (null coalescing)
         $qr_code_enabled = $this->request['qr_code'] ?? true;
 
-        // Jika explicitly disabled, hapus tag
+        // Jika explicitly disabled, hapus tag/gambar
         if (! $qr_code_enabled) {
             $this->result = str_replace('[qr_code]', '', $this->result);
+            $this->result = preg_replace('/<img[^>]+alt="qrcode-surat"[^>]*>/i', '', (string) $this->result);
 
             return;
         }
@@ -122,11 +126,10 @@ class KodeIsianGambar
         // Pastikan gambar kode QR valid sebelum diproses
         $qrcodePath = $cek['viewqr'] ?? null;
 
-        // PERBAIKAN UTAMA: Jika file QR tidak ada, JANGAN HAPUS TAG, biarkan untuk diproses nanti
         if (! $qrcodePath || ! file_exists($qrcodePath)) {
             $this->urls_id = $cek['urls_id'] ?? null;
 
-            return; // Keluar tanpa menghapus tag [qr_code]
+            return;
         }
 
         // Generate base64 image
@@ -135,20 +138,16 @@ class KodeIsianGambar
         $qrcode   = "<img src=\"data:{$mimeType};base64,{$base64}\" width=\"90\" height=\"90\" alt=\"qrcode-surat\" />";
 
         if ($this->surat) {
-            // Periksa apakah ada kode QR yang sudah ada dalam hasil
-            preg_match('/<img[^>]+src="([^"]*qrcode[^"]*temp[^"]*)"/i', (string) $this->result, $matches);
-
-            if (isset($matches[1]) && ! file_exists($matches[1])) {
-                // Ganti kode QR yang tidak valid dengan yang baru
-                $this->result = str_replace($matches[1], $qrcode, $this->result);
-                $this->surat->update(['isi_surat' => $this->result]);
-            } elseif ($this->shouldIncludeQrCode()) {
-                // Ganti tag dengan QR code
-                $this->result = str_replace('[qr_code]', $qrcode, $this->result);
+            if ($this->shouldIncludeQrCode()) {
+                if ($hasPlaceholder) {
+                    $this->result = str_replace('[qr_code]', $qrcode, $this->result);
+                }
+                if ($hasQrImage) {
+                    $this->result = preg_replace('/<img[^>]+alt="qrcode-surat"[^>]*>/i', $qrcode, (string) $this->result);
+                }
             }
-            // PERBAIKAN: Hapus else block yang sebelumnya return tanpa action
         } else {
-            // Langsung ganti placeholder jika tidak ada surat yang diberikan
+            // Saat pratinjau ($this->surat == null), ganti [qr_code] dengan QR dummy
             $this->result = str_replace('[qr_code]', $qrcode, $this->result);
         }
 

@@ -53,6 +53,7 @@ src: url($url) format('truetype');
             `
 
             tinymce.init({
+                license_key: 'gpl',
                 selector: '.editor',
                 readonly: viewOnly,
                 promotion: false,
@@ -192,6 +193,7 @@ src: url($url) format('truetype');
             });
 
             tinymce.init({
+                license_key: 'gpl',
                 selector: '.lampiran',
                 readonly: viewOnly,
                 extended_valid_elements: 'page[orientation|format|style],style[type]', // Allow both <page> and <style> tags

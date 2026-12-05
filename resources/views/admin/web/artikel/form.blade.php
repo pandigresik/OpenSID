@@ -257,6 +257,7 @@
     <script type="text/javascript" src="{{ asset('js/tinymce-72/tinymce.min.js') }}"></script>
     <script type="text/javascript">
         tinymce.init({
+            license_key: 'gpl',
             selector: 'textarea',
             height: 700,
             promotion: false,

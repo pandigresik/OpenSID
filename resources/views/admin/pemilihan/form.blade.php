@@ -59,6 +59,7 @@
     <script>
         $(document).ready(function() {
             tinymce.init({
+                license_key: 'gpl',
                 selector: '.editor',
                 height: 700,
                 theme: 'silver',

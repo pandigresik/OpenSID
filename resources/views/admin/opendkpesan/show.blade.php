@@ -123,6 +123,7 @@
                 })
 
                 tinymce.init({
+                    license_key: 'gpl',
                     selector: 'textarea',
                     height: 300,
                     promotion: false,

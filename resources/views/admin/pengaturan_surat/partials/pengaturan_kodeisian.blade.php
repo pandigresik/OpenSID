@@ -87,6 +87,7 @@
             });
 
             tinymce.init({
+                license_key: 'gpl',
                 selector: '.value_isian_editor',
                 promotion: false,
                 height: "150",
