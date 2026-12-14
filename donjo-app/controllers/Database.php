@@ -458,12 +458,12 @@ class Database extends Admin_Controller
 
     public function batal_restore(): void
     {
-        $this->load->library('job_prosess');
+        isCan('u');
         // ambil semua data pid yang masih dalam prosess
         $last_restore = LogRestoreDesa::where('status', '=', 0)->get();
 
         foreach ($last_restore as $value) {
-            $this->job_prosess->kill($value->pid_process);
+            $this->jobProses->kill($value->pid_process);
             $value->status = 3;
             $value->save();
         }

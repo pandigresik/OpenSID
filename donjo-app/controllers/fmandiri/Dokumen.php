@@ -118,18 +118,17 @@ class Dokumen extends Mandiri_Controller
     {
         try {
             $dataInsert               = DokumenModel::validasi($this->input->post());
-            $id_pend                  = $dataInsert['id_pend'];
+            $dataInsert['id_pend']    = $this->is_login->id_pend;
+            $anggotaKK                = array_intersect($dataInsert['anggota_kk'], $this->anggotaKeluarga());
             $dataInsert['satuan']     = $this->upload_dokumen();
-            $dataInsert['updated_by'] = $dataInsert['id_pend'];
-            $dataInsert['created_by'] = $dataInsert['id_pend'];
+            $dataInsert['updated_by'] = $this->is_login->id_pend;
+            $dataInsert['created_by'] = $this->is_login->id_pend;
             $dokumen                  = DokumenModel::create($dataInsert);
 
-            if ($dataInsert['anggota_kk']) {
-                foreach ($dataInsert['anggota_kk'] as $anggota) {
-                    $dataInsert['id_parent'] = $dokumen->id;
-                    $dataInsert['id_pend']   = $anggota;
-                    DokumenModel::create($dataInsert);
-                }
+            foreach ($anggotaKK as $anggota) {
+                $dataInsert['id_parent'] = $dokumen->id;
+                $dataInsert['id_pend']   = $anggota;
+                DokumenModel::create($dataInsert);
             }
             $respon = [
                 'status' => 'success',
@@ -149,17 +148,15 @@ class Dokumen extends Mandiri_Controller
     {
         try {
             $dataUpdate               = DokumenModel::validasi($this->input->post());
-            $dataUpdate['updated_by'] = $dataUpdate['id_pend'];
+            $dataUpdate['updated_by'] = $this->is_login->id_pend;
             if (isset($_FILES['satuan']) && $_FILES['satuan']['error'] == UPLOAD_ERR_OK) {
                 $dataUpdate['satuan'] = $this->upload_dokumen();
             }
-            $anggotaKK = $dataUpdate['anggota_kk'] ?? [];
+            $anggotaKK = array_intersect($dataUpdate['anggota_kk'] ?? [], $this->anggotaKeluarga());
             unset($dataUpdate['anggota_kk'], $dataUpdate['id_pend']);
 
-            $dokumen = DokumenModel::find($id);
+            $dokumen = DokumenModel::where('id', $id)->where('id_pend', $this->is_login->id_pend)->firstOrFail();
             $dokumen->update($dataUpdate);
-
-            $id_pend = $dokumen->id_pend;
 
             $dokumenLain      = $dokumen->children;
             $anggotaLain      = $dokumenLain ? $dokumenLain->pluck('id_pend')->all() : [];
@@ -201,8 +198,9 @@ class Dokumen extends Mandiri_Controller
     public function hapus($id = ''): void
     {
         try {
-            DokumenModel::whereIdPend($this->session->is_login->id_pend)->whereIn('id_parent', $this->request['id_cb'] ?? [$id])->delete();
-            DokumenModel::destroy($this->request['id_cb'] ?? $id);
+            $ids = (array) ($this->request['id_cb'] ?? [$id]);
+            DokumenModel::whereIdPend($this->is_login->id_pend)->whereIn('id_parent', $ids)->delete();
+            DokumenModel::whereIdPend($this->is_login->id_pend)->whereIn('id', $ids)->delete();
             redirect_with('success', 'Berhasil hapus dokumen', 'layanan-mandiri/dokumen');
         } catch (Exception) {
             redirect_with('error', 'Gagal hapus dokumen', 'layanan-mandiri/dokumen');
@@ -222,6 +220,11 @@ class Dokumen extends Mandiri_Controller
             ];
             redirect_with('notif', $respon, 'layanan-mandiri/dokumen');
         }
+    }
+
+    private function anggotaKeluarga(): array
+    {
+        return Keluarga::with('anggota')->find($this->is_login->id_kk)?->anggota->pluck('id')->all() ?? [];
     }
 
     private function upload_dokumen()

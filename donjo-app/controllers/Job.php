@@ -150,6 +150,18 @@ class Job extends CI_Controller
                 // Unzip path
                 $extractpath = DESAPATH . '..';
 
+                // Hanya izinkan entri di dalam folder desa, tolak path absolut dan ..
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    $nama   = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+                    $segmen = explode('/', $nama);
+
+                    if ($nama === '' || str_starts_with($nama, '/') || in_array('..', $segmen, true) || $segmen[0] !== 'desa') {
+                        $zip->close();
+
+                        throw new Exception("Entri zip tidak valid: {$nama}");
+                    }
+                }
+
                 // Extract file
                 $zip->extractTo($extractpath);
                 $zip->close();

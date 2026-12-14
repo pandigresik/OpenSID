@@ -99,7 +99,7 @@ class AnalisisStatistikJawabanController extends AdminModulController
 
             return datatables()->of($sumberData)
                 ->addIndexColumn()
-                ->addColumn('par', static fn ($q) => DB::select("SELECT i.id,i.kode_jawaban,i.jawaban,(SELECT COUNT(r.id_subjek) FROM analisis_respon r {$sbj} WHERE r.id_parameter = i.id AND r.id_periode = {$per}) AS jml_p FROM analisis_parameter i WHERE i.id_indikator = {$q->id} ORDER BY i.kode_jawaban  AND i.config_id = " . identitas('id')))
+                ->addColumn('par', static fn ($q) => DB::select("SELECT i.id,i.kode_jawaban,i.jawaban,(SELECT COUNT(r.id_subjek) FROM analisis_respon r {$sbj} WHERE r.id_parameter = i.id AND r.id_periode = {$per} AND r.config_id = " . identitas('id') . ") AS jml_p FROM analisis_parameter i WHERE i.id_indikator = {$q->id} AND i.config_id = " . identitas('id') . ' ORDER BY i.kode_jawaban'))
                 ->editColumn('bobot', static fn ($q) => '<a href="' . ci_route("analisis_statistik_jawaban.{$master}.grafik_parameter", $q->id) . '?' . $listCluster . '" > ' . $q->bobot . '</a>')
                 ->addColumn('list_cluster', $listCluster)
                 ->editColumn('act_analisis', static fn ($q) => StatusEnum::valueOf($q->act_analisis))
@@ -132,7 +132,7 @@ class AnalisisStatistikJawabanController extends AdminModulController
         $data['analisis_statistik_jawaban'] = AnalisisIndikator::findOrFail($id);
         $data['analisis_master']            = $this->analisisMaster;
         $data['main']                       = AnalisisParameter::selectRaw('analisis_parameter.*')
-            ->selectRaw("(SELECT COUNT(r.id_subjek) FROM analisis_respon r {$sbj} WHERE r.id_parameter = analisis_parameter.id AND r.id_periode = {$per}) as nilai")
+            ->selectRaw("(SELECT COUNT(r.id_subjek) FROM analisis_respon r {$sbj} WHERE r.id_parameter = analisis_parameter.id AND r.id_periode = {$per} AND r.config_id = " . identitas('id') . ') as nilai')
             ->where('id_indikator', $id)->orderBy('kode_jawaban')->get()->toArray();
 
         return view('analisis::statistik_jawaban.parameter.grafik_table', $data);
@@ -140,6 +140,7 @@ class AnalisisStatistikJawabanController extends AdminModulController
 
     public function subjekParameter($master, $id, $par)
     {
+        $par = (int) $par;
 
         if (request()->get('dusun')) {
             $this->filterColumn['dusun'] = request()->get('dusun');
@@ -155,7 +156,7 @@ class AnalisisStatistikJawabanController extends AdminModulController
         $sbj                                   = $this->getQuerySubject($idCluster);
         $per                                   = $this->periodeAktif->id;
         $listCluster                           = http_build_query($this->listCluster);
-        $sql                                   = "SELECT p.id AS id_pend,r.id_subjek,p.nama,p.nik,(SELECT DATE_FORMAT(FROM_DAYS(TO_DAYS(NOW())-TO_DAYS(tanggallahir)), '%Y')+0 FROM tweb_penduduk WHERE id = p.id AND config_id = " . identitas('id') . ") AS umur,p.sex,a.dusun,a.rw,a.rt FROM analisis_respon r {$sbj} WHERE r.id_parameter = {$par} AND r.id_periode = {$per}";
+        $sql                                   = "SELECT p.id AS id_pend,r.id_subjek,p.nama,p.nik,(SELECT DATE_FORMAT(FROM_DAYS(TO_DAYS(NOW())-TO_DAYS(tanggallahir)), '%Y')+0 FROM tweb_penduduk WHERE id = p.id AND config_id = " . identitas('id') . ") AS umur,p.sex,a.dusun,a.rw,a.rt FROM analisis_respon r {$sbj} WHERE r.id_parameter = {$par} AND r.id_periode = {$per} AND r.config_id = " . identitas('id');
         $data['filterColumn']                  = $this->filterColumn;
         $data['wilayah']                       = Wilayah::treeAccess();
         $data['form_action']                   = ci_route("analisis_statistik_jawaban.{$master}.subjek_parameter.{$id}", $par);
@@ -185,7 +186,7 @@ class AnalisisStatistikJawabanController extends AdminModulController
         $sbj            = $this->getQuerySubject($idCluster);
         $per            = $this->periodeAktif->id;
         $data['main']   = $this->sumberData()->get()->map(static function ($item) use ($per, $sbj) {
-            $par         = DB::select("SELECT i.id,i.kode_jawaban,i.jawaban,(SELECT COUNT(r.id_subjek) FROM analisis_respon r {$sbj} WHERE r.id_parameter = i.id AND r.id_periode = {$per}) AS jml_p FROM analisis_parameter i WHERE i.id_indikator = {$item->id} ORDER BY i.kode_jawaban  AND i.config_id = " . identitas('id'));
+            $par         = DB::select("SELECT i.id,i.kode_jawaban,i.jawaban,(SELECT COUNT(r.id_subjek) FROM analisis_respon r {$sbj} WHERE r.id_parameter = i.id AND r.id_periode = {$per} AND r.config_id = " . identitas('id') . ") AS jml_p FROM analisis_parameter i WHERE i.id_indikator = {$item->id} AND i.config_id = " . identitas('id') . ' ORDER BY i.kode_jawaban');
             $item['par'] = $par;
 
             return $item;
@@ -196,6 +197,8 @@ class AnalisisStatistikJawabanController extends AdminModulController
 
     public function cetakSubjek($master, $id, $par, $tipe = 'cetak')
     {
+        $par = (int) $par;
+
         if ($tipe == 'unduh') {
             $tgl = date('d_m_Y');
             header('Content-type: application/octet-stream');
@@ -209,7 +212,7 @@ class AnalisisStatistikJawabanController extends AdminModulController
         $per                                   = $this->periodeAktif->id;
         $data['analisis_statistik_pertanyaan'] = AnalisisIndikator::findOrFail($id);
         $data['analisis_statistik_jawaban']    = AnalisisParameter::findOrFail($par);
-        $sql                                   = "SELECT p.id AS id_pend,r.id_subjek,p.nama,p.nik,(SELECT DATE_FORMAT(FROM_DAYS(TO_DAYS(NOW())-TO_DAYS(tanggallahir)), '%Y')+0 FROM tweb_penduduk WHERE id = p.id AND config_id = " . identitas('id') . ") AS umur,p.sex,a.dusun,a.rw,a.rt FROM analisis_respon r {$sbj} WHERE r.id_parameter = {$par} AND r.id_periode = {$per}";
+        $sql                                   = "SELECT p.id AS id_pend,r.id_subjek,p.nama,p.nik,(SELECT DATE_FORMAT(FROM_DAYS(TO_DAYS(NOW())-TO_DAYS(tanggallahir)), '%Y')+0 FROM tweb_penduduk WHERE id = p.id AND config_id = " . identitas('id') . ") AS umur,p.sex,a.dusun,a.rw,a.rt FROM analisis_respon r {$sbj} WHERE r.id_parameter = {$par} AND r.id_periode = {$per} AND r.config_id = " . identitas('id');
         $data['main']                          = DB::select($sql);
 
         return view('analisis::statistik_jawaban.parameter.subjek_print', $data);
@@ -223,7 +226,7 @@ class AnalisisStatistikJawabanController extends AdminModulController
 
         return AnalisisIndikator::with(['kategori'])
             ->selectRaw('analisis_indikator.*')
-            ->selectRaw("(SELECT COUNT(DISTINCT r.id_subjek) AS jml FROM analisis_respon r {$sbj} WHERE r.id_indikator = analisis_indikator.id AND r.id_periode = {$this->periodeAktif->id} AND id_parameter > 0) as bobot")
+            ->selectRaw("(SELECT COUNT(DISTINCT r.id_subjek) AS jml FROM analisis_respon r {$sbj} WHERE r.id_indikator = analisis_indikator.id AND r.id_periode = {$this->periodeAktif->id} AND id_parameter > 0 AND r.config_id = " . identitas('id') . ') as bobot')
             ->where(['id_master' => $analisisMaster->id]);
     }
 
@@ -264,7 +267,7 @@ class AnalisisStatistikJawabanController extends AdminModulController
     private function getQuerySubject($idCluster)
     {
         $sbj        = '';
-        $clusterStr = $idCluster ? ' and a.id in (' . implode(',', $idCluster) . ')' : '';
+        $clusterStr = $idCluster ? ' and a.id in (' . implode(',', array_map('intval', $idCluster)) . ')' : '';
 
         switch ($this->analisisMaster->subjek_tipe) {
             case AnalisisRefSubjekEnum::PENDUDUK: $sbj = 'JOIN tweb_penduduk p ON r.id_subjek = p.id JOIN tweb_wil_clusterdesa a ON p.id_cluster = a.id ';
